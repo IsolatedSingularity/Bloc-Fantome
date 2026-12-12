@@ -52,7 +52,9 @@ def run(output):
 def run_handoff(output, app_module):
     """Hidden native integration probe with isolated saves/settings and real calls."""
     import time
+    import os
     import runtime_paths
+    from engine.native_acceleration import backend_name
     import engine.build_io as build_io
     from ui.opening_audio import OPENING_CHANNELS
     out=Path(output).resolve();out.parent.mkdir(parents=True,exist_ok=True)
@@ -67,7 +69,8 @@ def run_handoff(output, app_module):
          temporary_attribute(app_module.TutorialScreen,'_saveConfig',lambda *_:None):
         app=app_module.BlocFantome();app.autoSaveEnabled=False;app.tutorialScreen.visible=False
         app.musicMuted=True;app.effectsMuted=True;app.effectsVolume=0
-        result=dict(hidden=True,physical_input=False,human_listening=False,checks=[])
+        result=dict(hidden=True,physical_input=False,human_listening=False,
+                    backend=backend_name(),checks=[])
         def ready():
             pygame.mixer.stop();app.assetManager._feedback_last={};feedback.set_volume(app.assetManager,0)
         def cue(name):
@@ -136,6 +139,33 @@ def run_handoff(output, app_module):
             assert not any(pygame.mixer.Channel(i).get_busy() for i in (*OPENING_CHANNELS.values(),30))
             app._render();pygame.image.save(app.screen,out.parent/'restored-editor.png')
             result['checks'].append('encounter Escape restores editor and releases WGL/audio')
+            scene_id=os.environ.get('BLOC_FANTOME_REVIEW_WORLD')
+            if scene_id:
+                from engine.world_catalog import WORLD_ENTRIES
+                entry=next(e for e in WORLD_ENTRIES if e.scene_id==scene_id)
+                def complete_world():
+                    deadline=time.perf_counter()+120
+                    while time.perf_counter()<deadline:
+                        app._pollWorldLoad();app._render();pygame.event.pump()
+                        if app.pendingWorldLoad is None and app._worldSurfaceBuild is None:
+                            app._render();return
+                        pygame.time.wait(1)
+                    raise TimeoutError('Packaged world did not reach its complete frame')
+                app._handleWorldLibraryAction(('open',entry));complete_world()
+                assert not app.workshop.error,app.workshop.error
+                assert app.tooltipText.startswith('Opened '+entry.name)
+                assert len(app.world.blocks)>4000
+                app._fitWorldToViewport(notify=False);complete_world()
+                app._handleZoom(.1,app.screen.get_width()//2,app.screen.get_height()//2)
+                complete_world()
+                surface=app._worldSurfaceCache
+                assert surface is not None and pygame.mask.from_surface(surface,0).count()>0
+                assert app._worldViewGeometry.retained_bytes<=8*1024**2
+                result['large_world']=dict(scene=scene_id,blocks=len(app.world.blocks),
+                    rgba_sha256=hashlib.sha256(pygame.image.tobytes(surface,'RGBA')).hexdigest(),
+                    geometry_retained_bytes=app._worldViewGeometry.retained_bytes)
+                pygame.image.save(app.screen,out.parent/'large-world.png')
+                result['checks'].append('large world load and exact zoom frame')
             ready();app._playLifecycleCue('shutdown');cue('shutdown')
             started=time.perf_counter();app._shutdown()
             result['shutdown_ms']=(time.perf_counter()-started)*1000

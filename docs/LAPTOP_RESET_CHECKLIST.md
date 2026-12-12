@@ -1,37 +1,57 @@
 # Bloc Fantôme laptop-reset recovery
 
-GitHub source and older release downloads are not a backup of this working folder. Copy the items below to your chosen backup destination before resetting Windows. The 3.0 release now retains verified same-device rollback copies under `.qa/release-3/rollback/`; an independent backup still needs verification. See [the current asset layout](LOCAL_ASSET_LAYOUT.md).
+The accepted application is **3.1.0**, with baseline source
+`fea9070af391a36ac64b5fbca13722b7f450dfd9`. Development also contains newer
+safeguards and unfinished 3.2 changes. Preserve both the accepted application
+and the exact dirty development state; do not reset or install a 3.2 candidate.
 
-## Irreplaceable or owner-managed inputs
+The October 23 cleanup replaced the obsolete local reset export with the
+[cleaned recovery archive and expanded clone](archives/2026-10-23-backup-recovery.md).
+Recheck their existence and hashes before relying on them. A copy on C: alone
+is not an independent machine-reset backup. Do not recreate a full export when
+verified existing content can be reused.
 
-Paths below are relative to the project folder unless stated otherwise. Copy complete directories, including hidden files. Check that OneDrive files are downloaded and that the destination copy opens before resetting.
+## Required coverage
 
-| Copy | Why GitHub alone is insufficient |
+| Class | Recovery requirement |
 | --- | --- |
-| `Assets/` in full | Extracted Texture Hub and Sound Hub, Zekton font, skyboxes, WorldBuilder media, opening media, private licensing records and future local assets are partly ignored. Keep original source bytes. |
-| Root asset archives and original media | `zekton.zip`, `*.skybox.zip`, `Black Mesa Skyboxes.zip`, `WorldBuilder.zip`, and any locally supplied archives may be ignored. Retain originals even when extracted assets exist. |
-| `Code/saves/` and root `saves/` | User builds, autosaves, rolling backups and custom music are not all tracked. Keep both locations. |
-| Installed app's `saves/`, `screenshots/`, `.app_config.json`, `.tutorial_config.json`, `.opening_config.json` | The installed app writes beside its executable, separately from this checkout. The per-user installation normally lives under `%LOCALAPPDATA%/Programs/Bloc Fantôme`. Include hidden files. |
-| Project and `Code/` hidden configuration files | `.app_config.json`, `.tutorial_config.json` and any local configuration retain settings and tutorial progress. Review packages have separate configurations too. |
-| `.qa/` rollback packages and preservation evidence | Review executables, old prepared bundles and archived evidence are ignored. Preserve at least `owner-pass-ar`, `owner-pass-ar-icons`, `owner-pass-ar-ui`, `release-299`, and `repository-archive-20261020`. Copy their saves too. |
-| `References/`, `Game Reference/`, `WorldBuilder Reference/`, `Redstone Reference/`, `NEW; PONDER PACKAGE/` | Source captures, reference media and authoring inputs are partly ignored or local-only. Copy in full rather than guessing which derived-looking files are original. |
-| `abyssalAnchor/`, `Jenova/`, `OPEN_INACCURACIES.md`, `OPEN_PROBLEMS.md`, `REFACTOR_IMPLEMENTATION_PLAN.md`, `NEXT.txt`, `nextIdeas.txt` | Private planning/reference material may exist outside the tracked source tree. Preserve when present. |
-| Local editor settings and workflow instructions | Local workflow settings are intentionally excluded from Git. Preserve privately. |
-| Any `.env*`, `secrets/`, `credentials/`, `*.key`, `*.pem` | If present, copy privately through your own secure backup process; do not upload them with the public release. |
-| Root EXEs and `Code/build/installer/` installers | Keep known-good rollback binaries and the corresponding external Assets directory. A review EXE with an Assets junction is not a portable package by itself. |
+| Unique inputs | Private/ignored Assets, licensed fonts, original media and archives, Sounds, reference collections, authoring material, local workflow files, `night.png`, and unfinished/untracked source. Preserve canonical bytes once. |
+| Git source and history | Accepted 3.1 source, current development refs and working changes. Reuse verified history, supplement only missing objects/refs, and overlay dirty files. Do not copy both raw history and a full bundle. |
+| Personal data | Root and `Code/saves`, autosaves and rolling personal backups, hidden settings, installed saves/screenshots/configuration, and any external Save As destinations. Personal save backups are not disposable QA archives. |
+| Installed application | Preserve the accepted 3.1 executable, its runtime inputs, user data and Start Menu configuration; retain one useful accepted installer. Deduplicate matching bytes against canonical inputs. |
+| Original inputs under QA | Preserve reviewed original capture worlds, tutorial recordings, opening audio/rig inputs and any unique user data. A `.qa` location does not make originals disposable. |
+| QA evidence | Retain necessary acceptance measurements and receipts. Omit redundant renders, verification extractions and historical package copies from a new export. |
+| Regenerable output | Exclude environments, dependency/interpreter caches, derived world caches, prepared tutorials and build intermediates. Retain dependency versions and rebuild instructions. |
+| Previous backups and other projects | Leave existing archives intact; do not back them up again. Horror Audio and other neighboring repositories are separate scope unless particular indispensable files are explicitly identified. |
 
-Do not rely on copying a junction: copy the actual target assets. Saves chosen through Save As may live anywhere outside these directories; copy those locations too.
+Record junction targets without traversing repeated asset links. Verify that
+canonical targets are actually covered. Inspect any unresolved links, unclassified
+owner files and possible secrets before claiming complete recovery. Credentials,
+if present, need the owner's private secure backup route.
 
-## Reproducible data
+## Gates before a reset
 
-These can be regenerated from preserved source and assets: `.venv/`, Python `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, PyInstaller work files, Rust build intermediates, and installed `%LOCALAPPDATA%\BlocFantome\Cache\worlds`. `Code/tutorial_prepared/` is reproducible with `Code/tools/bake_tutorial.py` but useful to retain for exact rollback builds. Original captures and opening media must be retained before recreating their derived files.
+1. Close the application, inventory current inputs and compare them to the existing
+   independent recovery manifest. Record changed/missing files and required bytes.
+2. Measure all project disposable QA, including external scratch, worktrees and
+   caches, before and after work. The aggregate limit is **5 GiB**; unique inputs
+   and saves are not disposable. Read errors are HOLD. No automatic deletion.
+3. Obtain owner approval of the exact export/supplement, destination, extra space
+   and any cleanup. Never silently replace an existing backup or create another
+   full verification extraction. See [the recovery workflow](engineering/RESET_RECOVERY.md).
+4. Hash-verify the independent copy and perform an isolated restoration rehearsal.
+   Check Git connectivity/refs, private assets, settings and every personal save.
+   Use isolated test configuration and save copies, preserving current originals.
+5. On the new machine, restore matching 3.1 inputs and user data without overwriting
+   newer files. If installing, use the accepted complete 3.1 installer, then verify
+   Start Menu target, icon, working directory and launch version. Open a personal
+   build and save a separate copy. Check opening, tutorial, Dimensions and World Map.
+6. Rebuild Python 3.12 dependencies from the requirement files when source development
+   is needed. Distinguish source tests, frozen runtime, visual inspection and actual
+   human audio/keyboard/Snap checks. A passing source suite alone is insufficient.
 
-## Restore check
-
-1. Restore the repository and the private inputs above. Use the published 2.9.9 tag for matching source; keep accepted main separately.
-2. Install the complete 2.9.9 installer. It includes runtime assets; the separate EXE alone does not replace an installer.
-3. Restore user saves/settings to the intended installed location. Do not overwrite newer saves with example builds.
-4. Launch through Start Menu, check version 2.9.9, open a copied build and save a new copy. Verify audio, opening, tutorial, Dimensions and World Map.
-5. For development, rebuild the Python 3.12 environment from the pinned requirement files and run the documented tests. Keep old binaries until this restoration is verified.
-
-The exact ignore rules remain in `.gitignore`. The local release checkpoint also contains `recovery-inventory.json`, listing ignored files present at inspection time with sizes and recovery categories. It is intentionally local because it can reveal private filenames. Git history does not contain files that were never added.
+Do not reset while recovery coverage, independent readback or restoration remains
+HOLD. The 3.2 performance/refactoring pass resumes only after its recovery gate.
+That gate has passed for the pre-development snapshot. Later candidate edits on
+C: require a verified refresh of the same approved N: supplement before a reset;
+the prior recovery verification does not automatically cover newer changes.

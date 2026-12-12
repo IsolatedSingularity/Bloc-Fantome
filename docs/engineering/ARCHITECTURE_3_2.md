@@ -1,19 +1,20 @@
-# Proposed 3.2 architecture and performance plan
+# 3.2 architecture, recovery and performance
 
 ## Release delivery contract
 
-3.2 remains future work covering both measured performance and moderate
+3.2 covers both measured performance and moderate
 monolithic-app refactoring. 3.1 is owner-accepted. Preserve its source, root EXE,
 complete installation, settings and private inputs as the next rollback baseline.
 An accepted 3.2 release must update main, its version tag, version resources,
 changelog and relevant documentation, then rebuild the root `BlocFantome.exe`,
 upgrade the installed executable and verify the actual Start Menu application,
 running identity, basic gameplay and matching release source. A package only
-under `.qa` is a review build, not a completed release. Do not start 3.2 during
-the final 3.1 review.
+under `.qa` is a review build, not a completed release.
 
-Status: plan only, 23 October 2026. Both objectives are owner-approved future work;
-no 3.2 extraction or renderer optimization is implemented in 3.1. Accepted behavior
+Status: implementation authorized, 23 October 2026, from accepted 3.1 commit
+`fea9070af391a36ac64b5fbca13722b7f450dfd9` on `development`. Keep main, root EXE
+and the installation at accepted 3.1 pending final candidate approval.
+No 3.2 extraction or renderer optimization is implemented in 3.1. Accepted behavior
 comes from 3.0 commit `46324ef4`, current regression contracts and actual renders.
 `References/REFACTOR_IMPLEMENTATION_PLAN.md` is historical research, not a spec.
 
@@ -51,6 +52,26 @@ The earlier duplicate enum, World and renderer definitions were already removed;
 do not redo that completed work.
 
 ## Stages and rollback points
+
+Execution order superseding the original extraction-first sequence below:
+
+0. Complete the [private reset export and isolated restoration rehearsal](RESET_RECOVERY.md).
+   Inventory all ignored/untracked and relevant external inputs, retain private
+   originals, verify copied bytes and fresh-clone runtime recovery. Explicitly
+   retain off-device transfer as an owner acceptance requirement.
+1. Freeze 3.1 contracts and measure complete final-frame latency first. Profile
+   the four prescribed scenes before changing production code, then address
+   demonstrated low-risk traversal, allocation, invalidation or preparation costs.
+   Alternate baseline/candidate runs and require deterministic image equivalence.
+2. Use measured ownership boundaries to extract document/save coordination,
+   asynchronous load/session ownership and world-view composition. Asset services
+   follow only where they improve ownership; avoid whole-app-dependent mixins.
+3. Complete source/frozen, persistence/concurrency, rendered and sustained resource
+   validation. Publish a review candidate with explicit missed targets and holds.
+   Promotion, tagging, root replacement and installation require final acceptance.
+
+The original boundary descriptions below remain design guidance, not a requirement
+to postpone performance until all preceding extractions are finished.
 
 1. **Freeze contracts and measurement.** Record the accepted 3.1 source/package
    hashes, native/fallback identity, deterministic images, source/cache semantics,
@@ -123,6 +144,153 @@ Potential experiments include revision-scoped visible plans, reducing repeated
 Python traversal/allocation, separating camera versus sprite invalidation and
 bounded cache admission. Chunk composition requires a painter-order equivalence
 proof. No GPU rewrite or speculative renderer replacement is implied.
+
+## Candidate implementation, 23 October 2026
+
+The recovery gate passed before development. The independent N: base and bounded
+supplement preserve that pre-development state. The owner may disconnect N:;
+ongoing validation uses C: only. Refreshing the same supplement with the final
+candidate source requires reconnecting N:. Do not describe newer local edits as
+independently backed up until that refresh is hash-verified.
+
+`engine/world_view.py` owns revision-scoped coordinate arrays and one fixed
+projection batch, sharing an 8 MiB retention budget. Vectorized visibility keeps
+nearest-even pixel rounding and global painter order, with scalar fallback for
+unsafe coordinates. Selection traverses segmented draw orders once. Incremental
+camera rendering reuses the remainder of a projected batch rather than projecting
+overlapping 8,192-cell ranges each frame. Keys include the actual camera offsets,
+not just the broader culling anchor. Rasterization and atomic final-frame
+presentation remain in the established renderer.
+
+Connected-glass lookup uses the world's canonical glass-position index. Repaint
+sprite reuse includes neighbor mask, original material and terrain transparency;
+lighting and horror paths retain per-cell evaluation. Shell glass still respects
+the original material's X-Ray alpha. An attempted change to the batch coordinate
+extraction slowed Ocean Monument and was reverted after isolated comparison.
+
+`SaveCoordinator` in `engine/save_job.py` owns the existing single worker and one
+pending immutable save transaction. Document identity/generation checks prevent
+stale completion from claiming a replacement document. The application retains
+capture, dialogs, policy and presentation; compatibility accessors delegate to
+the coordinator without duplicate state. Broader load/session and asset-service
+extractions remain proposals, not changes bundled into this candidate.
+
+Measurements use alternating accepted 3.1 renderer methods and candidate methods
+with shared unchanged dependencies, assets and event handlers. Each variant must
+produce its own world surface. Synthetic SDL events exercise real application
+handlers through the final complete SDL presentation. This is not physical-input
+or display-scanout latency, independent-process memory comparison, or an OS-cold
+disk benchmark. Profiling changes the number of 8 ms incremental frames, so
+profiled wall times are not used for speedup claims.
+
+### Measured rendering results
+
+Five measured alternating pairs after warmup at 1200x800, median milliseconds
+(accepted 3.1 method to candidate). Small-world interaction medians remain within
+about 1 ms of baseline. All paired world-surface RGBA comparisons passed across
+the four scenes at 960x640, 1200x800 and 1920x1080.
+
+| World | Pan | Zoom | Rotation | Placement |
+| --- | ---: | ---: | ---: | ---: |
+| Trial Chamber, 181,697 cells | 294.0 to 204.6 | 715.1 to 418.3 | 827.9 to 477.4 | 297.8 to 206.2 |
+| Ocean Monument, 989,663 cells | 231.7 to 272.6 | 687.2 to 638.8 | 749.3 to 683.8 | 83.5 to 86.9 |
+| Ancient City, 153,520 cells | 161.1 to 154.1 | 374.3 to 330.0 | 407.3 to 362.2 | 160.1 to 169.6 |
+
+The Ocean pan regression in the long primary load sequence remains recorded.
+It did not reproduce at the other sizes or in a fresh eight-pair isolation:
+175.1 to 176.9 ms, equal pixels; swapping visibility or raster paths did not
+identify a clear cause. This is uncertainty, not proof that the negative result
+was invalid. Ancient City placement/removal/undo medians regressed about 6-7%.
+Trial undo median improved, but its primary p95 rose from 314.8 to 326.8 ms.
+The five-sample action p95 is the observed maximum, not a precise population tail.
+
+Settled full-render/presentation p95 spans 2.47-13.43 ms across the matrix. These
+figures exclude simulation/update work. Warm return-to-Fit medians at 1200x800
+are 11-30 ms. Large-world cold rebuilds remain 153-210 ms and cached loads
+2.6-10.3 seconds: the existing 100 ms and 1 second targets remain **HOLD**.
+Application-cold loads are 5.4-10.0 seconds; OS file caches were not flushed.
+A separate Ocean profile made seven projection calls for 41 incremental batch
+requests, confirming reuse without treating profiled wall time as a speedup.
+
+Environment: Ryzen AI 7 350, Radeon 860M driver 32.0.22032.3003, Balanced power
+scheme, Windows SDL driver at 120 DPI, Python 3.12.10, Pygame 2.6.1 and NumPy
+2.4.6. Exact source/harness/scene hashes, samples, resource observations and
+before/after storage measurements are in the existing private
+`.qa/recovery-3.2/performance-*/results.json` and `ocean-pan/results.json`.
+
+### Source and visual validation
+
+691 distinct source tests passed across the complete run and targeted reruns.
+The private harness needed SDL/mixer reinitialization and real settings writes
+inside isolated paths; the new projection test also needed to restore its shared
+camera fixture. No production behavior or acceptance tolerance was changed to
+resolve these validation failures. The original failed reports and subsequent
+passing XML are retained under `candidate-validation`, with coverage reconciled
+in `storage-recovery.json`. The prepared tutorial bundle was regenerated once
+and validated against its source fingerprint.
+
+Both visual scripts completed. Nine selected images were inspected, including
+large-world detail, the editor/library, 150% text at 960x640, the minimized tutorial,
+World Map and Redstone Lab. The Lab heading is partly covered by the existing
+native title bar at FHD. Its UI and window-chrome source match accepted 3.1;
+this remains a documented baseline limitation, not a silently approved visual fix.
+
+The real application loop completed an 803.5-second soak, including 600 seconds
+after warmup, four repeated scenes, 16 World Map returns and 11 observed music
+tracks. Event/update/render p95 was 9.47 ms for the small world, 3.73 ms for Trial,
+6.19 ms for Ocean and 4.07 ms for Ancient City. These exclude the 60 Hz limiter;
+transition/action outliers reached 5.26 seconds and remain a responsiveness limit.
+Post-warmup RSS varied from 1.76 to 2.71 GiB with scene changes, handles from
+459 to 466, and Python threads stayed at four. Like-scene observations across
+three cycles showed no sustained growth; this short run does not prove absence
+of leaks. The bounded geometry cache stayed below 1.76 MiB in this sequence.
+SDL closed on shutdown. Music activity was observed through the system-default
+audio driver, without claiming human listening or physical-input verification.
+Evidence: `candidate-soak/results.json` under the existing private QA directory.
+
+### Isolated review executable
+
+One review executable is retained at
+`.qa/recovery-3.2/candidate/BlocFantome-3.2-review.exe` (282,018,028 bytes,
+SHA-256 `a083fd7ac15a440668c5c62c02c8636bb115f7c1b69405cffd5cc4a5721e6695`).
+It contains the candidate code but deliberately retains accepted 3.1 version
+metadata until release authorization. It uses the existing local private Assets
+through a junction; this is not a standalone distribution or installed release.
+
+Source/native, source/Python, packaged/native and packaged/Python probes passed
+boot, save/reload with exact blocks and bounds, error/cancel behavior, World Map,
+encounter Escape/WGL cleanup, Trial Chamber load/Fit/zoom and shutdown. All four
+Trial world-surface hashes matched. The archive contains both extracted services;
+native DLL provenance and prepared tutorial fingerprints were checked. Four
+selected packaged captures were inspected; the map capture records its transition
+cover, while the separate visual matrix covers the settled World Map. The probes
+are hidden and synthetic, not manual keyboard/mouse or listening acceptance.
+
+Recovery on N: passed before development, including private inputs, settings,
+saves, executable launch and Git history. Its supplement is 78,463,397 bytes,
+within the approved 80 MiB. Seven historical backups were tested using one reused
+conversion output; no seven-copy backup set or converted saves were retained.
+N: dependencies were detached for safe ejection. Newer candidate edits remain on
+C: and need a refresh of that same supplement before machine-reset protection
+can be claimed for this candidate. Duplicate QA, caches, verification extractions,
+backups-of-backups and unrelated repositories remain excluded from recovery.
+
+No additional owner cleanup is authorized or needed for this review. Historical
+QA is preserved except the exact approved obsolete inventory. Any later removal
+needs its own reviewed scope. Source remains unstaged on `development`; root and
+installed 3.1, owner saves/settings and `night.png` remain hash-identical. No
+installation, release, branch, commit or publication was performed.
+
+Storage checkpoints for the final performance/validation/build sequence: aggregate
+disposable QA rose from 4,567,999,932 to 4,862,005,210 bytes (4.254 to 4.528 GiB),
+including the one review executable. C: free space changed from 432,546,553,856
+to 431,742,410,752 bytes (402.840 to 402.091 GiB); unrelated system activity also
+affects drive free space. Every substantial stage passed a fresh elevated budget
+check with zero unreadable paths. The highest before/after checkpoint was
+4.795 GiB during build; stage-baseline plus monitored temporary growth peaked at
+4.915 GiB during packaged launch. Temporary build work and one-file extractions
+were removed. Final report/receipt edits add only a few KiB. Exact checkpoints,
+reservations and monitored growth are in `candidate/receipt.json`.
 
 ## Reference collections
 

@@ -756,6 +756,46 @@ class AppIntegrationTests(unittest.TestCase):
         self.assertIsNone(self.app._worldZoomFallback)
         self.assertIsNotNone(self.app._worldSurfaceCache)
 
+    def test_projection_batch_tracks_pan_inside_the_culling_anchor(self):
+        fields = ('zoomLevel', 'targetOffsetX', 'targetOffsetY', 'cameraFocusZ')
+        old = {name: getattr(self.app, name) for name in fields}
+        renderer = self.app.renderer
+        camera = (renderer.offsetX, renderer.offsetY, renderer.zoomLevel)
+        def restore_camera():
+            for name, value in old.items(): setattr(self.app, name, value)
+            renderer.setOffset(*camera[:2]); renderer.setZoom(camera[2])
+            self.app._invalidateViewCaches()
+        self.addCleanup(restore_camera)
+        self.app.world.resize(80, 80, 16, min_y=0, preserve=False)
+        with self.app.world.bulkUpdate():
+            for x in range(80):
+                for y in range(80):
+                    self.app.world.setBlock(x, y, 0, app_module.BlockType.STONE)
+        self.app.zoomLevel = 0.2
+        self.app.renderer.setZoom(0.2)
+        self.app._centerOnCell(40, 40, 0)
+        self.app.renderer.setOffset(self.app.targetOffsetX, self.app.targetOffsetY)
+        self.app._invalidateViewCaches()
+        self.app._worldTransitionKind = 'zoom'
+        self.app._renderWorld()
+        geometry = self.app._worldViewGeometry
+        self.assertIsNotNone(geometry._projected)
+        first = geometry._projected[1]
+        anchor = self.app._screenCullAnchorOffset
+        # Restart the same batch after a one-pixel pan. The culling anchor stays
+        # fixed, but its projected integer columns must follow the real camera.
+        self.app.renderer.offsetX += 1
+        self.app._worldSurfaceCache = None
+        self.app._biomeViewSurfaces.clear()
+        self.app._worldSurfaceBuild = None
+        self.app._worldSurfaceBuildIndex = 0
+        self.app._worldTransitionKind = 'zoom'
+        self.app._renderWorld()
+        second = geometry._projected[1]
+        self.assertEqual(anchor, self.app._screenCullAnchorOffset)
+        self.assertEqual(second[0], [x + 1 for x in first[0]])
+        self.assertEqual(second[1], first[1])
+
     def test_fit_world_uses_precomputed_occupied_bounds(self):
         self.app.world.setBlock(2, 3, 1, app_module.BlockType.STONE)
         self.app.world.setBlock(10, 8, 6, app_module.BlockType.DEEPSLATE)
@@ -2133,7 +2173,6 @@ class AppIntegrationTests(unittest.TestCase):
             renderer.setOffset(*original[:2]);renderer.setViewRotation(original[2]);renderer.setZoom(original[3])
             self.app.atmosphere.contacts.clear()
 
-
     def test_rain_extinguishes_only_dimension_appropriate_fire_and_undoes(self):
         scenarios = (
             (
@@ -2732,6 +2771,52 @@ class AppIntegrationTests(unittest.TestCase):
         second = self.app.assetManager.getConnectedGlassSprite(0b111)
         self.assertIs(first, second)
         self.assertGreater(first.get_bounding_rect(min_alpha=1).width, 0)
+
+    def test_glass_raster_reuse_preserves_shell_xray_and_lighting_pixels(self):
+        import ast
+        import subprocess
+        source = subprocess.check_output(
+            ['git', 'show', '85b0f465:Code/blocFantome.py'], cwd=ROOT
+        ).decode('utf-8')
+        cls = next(n for n in ast.parse(source).body
+                   if isinstance(n, ast.ClassDef) and n.name == 'BlocFantome')
+        fn = next(n for n in cls.body
+                  if isinstance(n, ast.FunctionDef) and n.name == '_renderWorld')
+        namespace = dict(app_module.__dict__)
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), 'accepted-glass-raster', 'exec'), namespace)
+        accepted = namespace['_renderWorld']
+        bt = app_module.BlockType
+        fields = ('lightingEnabled', 'horrorEnabled', 'xrayEnabled', 'xrayBlocks',
+                  'sceneExteriorGlassPositions', 'sceneMetadata', 'sceneTerrainMode')
+        old = {name: getattr(self.app, name) for name in fields}
+        rotation = self.app.renderer.viewRotation
+        try:
+            self.app.sceneMetadata = {}; self.app.sceneTerrainMode = 'all'
+            self.app.horrorEnabled = False
+            self.app.sceneExteriorGlassPositions = {(3, 3, 2), (5, 3, 2)}
+            for position, block in (((3, 3, 2), bt.STONE), ((5, 3, 2), bt.DIRT),
+                                    ((7, 3, 2), bt.GLASS), ((7, 4, 2), bt.GLASS)):
+                self.app.world.setBlock(*position, block)
+            self.app.xrayEnabled = True; self.app.xrayBlocks = {bt.STONE}
+            self.app._fitWorldToViewport(notify=False)
+            for lighting in (False, True):
+                self.app.lightingEnabled = lighting
+                for turn in range(4):
+                    self.app.renderer.setViewRotation(turn)
+                    pixels = []
+                    for render in (accepted, app_module.BlocFantome._renderWorld):
+                        self.app._invalidateViewCaches(); self.app._biomeViewSurfaces.clear()
+                        self.app._worldTransitionKind = None
+                        self.app.screen.fill((0, 0, 0, 0))
+                        render(self.app)
+                        self.assertIsNone(self.app._worldSurfaceBuild)
+                        self.assertGreater(pygame.mask.from_surface(self.app._worldSurfaceCache, 0).count(), 0)
+                        pixels.append(pygame.image.tobytes(self.app._worldSurfaceCache, 'RGBA'))
+                    self.assertEqual(pixels[0], pixels[1], (lighting, turn))
+        finally:
+            for name, value in old.items(): setattr(self.app, name, value)
+            self.app.renderer.setViewRotation(rotation)
+            self.app._invalidateViewCaches()
 
     def test_music_starts_lower_while_ambient_and_effects_retain_headroom(self):
         self.assertEqual(

@@ -27,10 +27,21 @@ Retain complete 3.0 rollback and preserve accepted 3.1 as the next baseline.
 
 ## 3.2: performance and moderate architecture work
 
-Both large-world responsiveness and clearer subsystem ownership are approved
-future objectives. [The technical plan](engineering/ARCHITECTURE_3_2.md) defines
-stages, measurements, equivalence checks and rollback boundaries. Implementation
-does not start automatically with completion of 3.1.
+Both large-world responsiveness and clearer subsystem ownership are authorized
+work in progress. [The technical plan](engineering/ARCHITECTURE_3_2.md) records
+stages, measurements, equivalence checks and rollback boundaries. The owner
+explicitly authorized implementation on 23 October 2026 from `fea9070a` on
+`development`: private reset recovery first, measured performance improvements
+second, then moderate ownership extraction. Main, root EXE and installation stay
+at accepted 3.1 until final candidate approval.
+
+Independent recovery and an isolated restoration rehearsal passed before further
+development. The current candidate adds bounded projection reuse, connected-glass
+lookup reuse and single-owner save coordination. Source, rendering and runtime
+evidence is recorded in the technical plan, including remaining performance
+regressions and unmet large-world latency targets. The recovery drive may remain
+ejected during local review; newer candidate edits still need a refresh of the
+existing approved supplement before they are independently protected.
 
 Accepted 3.2 delivery must update main/tag, version resources, changelog and docs,
 the root EXE, installed executable and verified Start Menu launch. Preserve
